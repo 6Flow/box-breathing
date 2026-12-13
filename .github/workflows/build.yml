@@ -12,8 +12,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
       - name: Build debug APK
+        # the runner image ships the Android SDK (ANDROID_HOME); Gradle fetches any missing parts
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
