@@ -10,17 +10,27 @@ android {
     compileSdk 36
     buildToolsVersion "36.0.0"   // the one the build image ships
     defaultConfig {
-        applicationId "dev.cosmoslab.boxbreathing"
+        // 6Flow fork: its own app id and name, so it installs beside the original F-Droid app
+        applicationId "dev.sixflow.boxbreathing"
+        resValue "string", "app_name", "Box Breathing+"
         minSdk 29
         targetSdk 36
         // bump both for each release and tag it vX.Y.Z; F-Droid reads them from here
         versionCode 9
-        versionName "1.0.7"
+        versionName "1.0.7-6flow.1"
         // -Pplay builds the Google Play bundle: Play's payments policy rules out the PayPal link
         buildConfigField "boolean", "PLAY", project.hasProperty("play") ? "true" : "false"
     }
     buildFeatures { buildConfig true }
     signingConfigs {
+        // A fixed, public debug key (password "android"), so each CI test build installs over the
+        // last one and keeps your session log. Not secret, and never used for releases.
+        debug {
+            storeFile file("debug.keystore")
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
         if (keystore) {
             release {
                 storeFile file(keystore)

@@ -2,6 +2,7 @@ package dev.cosmoslab.boxbreathing;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.TimePickerDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -11,6 +12,7 @@ import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.format.DateFormat;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -145,6 +147,43 @@ public class SettingsActivity extends Activity {
         note.setPadding(0, dp(8), 0, 0);
         col.addView(note);
 
+        heading(col, "Tracking");
+        toggle(col, "Ask how I feel before and after", Prefs.ASK_FEEL, null);
+        col.addView(text("A 1 to 5 rating, plus optional heart rate, saved with each session in the log. "
+                + "Sessions are kept on this phone only.", 13, BoxView.MUTED));
+
+        heading(col, "Daily reminder");
+        toggle(col, "Remind me to breathe", Prefs.REMIND, on -> {
+            if (on && !Reminder.canNotify(this)) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);
+            Reminder.schedule(this);
+        });
+        LinearLayout timeRow = row(col, "Time");
+        TextView time = text("", 17, BoxView.ACCENT);
+        time.setPadding(dp(12), dp(8), 0, dp(8));
+        MainActivity.asButton(time);
+        timeRow.addView(time);
+        time.setOnClickListener(v -> {
+            int[] hm = prefs.remindTime();
+            new TimePickerDialog(this, (picker, h, m) -> {
+                prefs.putRemindTime(h, m);
+                Reminder.schedule(this);
+                refresh();
+            }, hm[0], hm[1], DateFormat.is24HourFormat(this)).show();
+        });
+        refreshers.add(() -> {
+            int[] hm = prefs.remindTime();
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            cal.set(java.util.Calendar.HOUR_OF_DAY, hm[0]);
+            cal.set(java.util.Calendar.MINUTE, hm[1]);
+            String t = DateFormat.getTimeFormat(this).format(cal.getTime());
+            time.setText(t);
+            time.setContentDescription("Reminder time " + t + ", change");
+            boolean on = prefs.flag(Prefs.REMIND);
+            timeRow.setAlpha(on ? 1f : 0.4f);
+            time.setEnabled(on);
+        });
+        toggle(col, "Skip if I've already breathed today", Prefs.REMIND_SKIP_DONE, null);
+
         heading(col, "Safety");
         TextView safety = text(Prefs.DISCLAIMER, 13, BoxView.MUTED);
         safety.setLineSpacing(0, 1.15f);
@@ -229,6 +268,22 @@ public class SettingsActivity extends Activity {
         row.addView(minus, new LinearLayout.LayoutParams(dp(44), dp(44)));
         row.addView(value);
         row.addView(plus, new LinearLayout.LayoutParams(dp(44), dp(44)));
+    }
+
+    /** A switch bound to a boolean pref; {@code then} runs after each change. */
+    private void toggle(LinearLayout col, String title, String key, java.util.function.Consumer<Boolean> then) {
+        Switch sw = new Switch(this);
+        sw.setText(title);
+        sw.setTextColor(BoxView.TEXT);
+        sw.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        sw.setChecked(prefs.flag(key));
+        sw.setOnCheckedChangeListener((b, on) -> {
+            prefs.putFlag(key, on);
+            if (then != null) then.accept(on);
+            refresh();
+        });
+        sw.setPadding(0, dp(14), 0, dp(6));
+        col.addView(sw);
     }
 
     private void segmented(LinearLayout col, String title, String key, String[] values, String[] labels) {

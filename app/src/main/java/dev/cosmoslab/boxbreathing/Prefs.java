@@ -62,6 +62,33 @@ final class Prefs {
         sp.edit().putBoolean("background", v).apply();
     }
 
+    // ---- tracking and reminders ----
+
+    /** Ask "how do you feel?" before and after each session. On by default; one tap or skip. */
+    static final String ASK_FEEL = "ask_feel";
+    static final String REMIND = "remind", REMIND_SKIP_DONE = "remind_skip_done";
+    static final String REMIND_HOUR = "remind_hour", REMIND_MINUTE = "remind_minute";
+
+    boolean flag(String k) {
+        return sp.getBoolean(k, switch (k) {
+            case ASK_FEEL, REMIND_SKIP_DONE -> true;
+            default -> false;
+        });
+    }
+
+    void putFlag(String k, boolean v) {
+        sp.edit().putBoolean(k, v).apply();
+    }
+
+    /** Reminder time as {hour, minute}; 07:30 until the user picks one. */
+    int[] remindTime() {
+        return new int[]{sp.getInt(REMIND_HOUR, 7), sp.getInt(REMIND_MINUTE, 30)};
+    }
+
+    void putRemindTime(int hour, int minute) {
+        sp.edit().putInt(REMIND_HOUR, hour).putInt(REMIND_MINUTE, minute).apply();
+    }
+
     static final String DISCLAIMER = "Box Breathing is a breathing timer for general relaxation. "
             + "It is not medical advice, diagnosis or treatment, and is no substitute for a doctor.\n\n"
             + "Holding your breath can cause dizziness, lightheadedness or fainting. Breathe gently, "

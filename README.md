@@ -1,4 +1,20 @@
-# Box Breathing
+# Box Breathing+
+
+> **Credit where it's due.** This is 6Flow's fork of [Box Breathing](https://github.com/cosmoslab58/box-breathing)
+> by **Cosmos Lab**, released under the MIT License. The timer, the box, the sound design and the
+> careful clock are all theirs; this fork stands on their shoulders. The additions here were built
+> with help from Claude, by Anthropic.
+>
+> **What the fork adds:** a session log (streak, minutes per day, how you felt before and after,
+> optional heart rate, CSV export, all kept on the phone), a daily reminder, four more presets, and a
+> GitHub Actions build that produces a test APK. It installs as "Box Breathing+"
+> (`dev.sixflow.boxbreathing`), beside the original app.
+>
+> **Testing:** open the repo's **Actions** tab, pick the latest "Build APK" run, and download
+> `box-breathing-plus-debug` under Artifacts. Unzip it and install the APK. Each test build installs
+> over the last one and keeps your log.
+
+## Original README
 
 A lightweight Android timer for box breathing and its relatives. The whole app is about **50 KB**
 (other breathing apps are 50 to 75 MB), out of the box it asks only for vibration, and it has no ads,

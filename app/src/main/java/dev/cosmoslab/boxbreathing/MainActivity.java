@@ -20,7 +20,9 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.text.InputType;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -53,6 +55,10 @@ public class MainActivity extends Activity {
     private long cycleMs, t0, pausedAt, lastKey = Long.MIN_VALUE;
     private int rounds; // 0 = until stopped
 
+    private SessionLog log;
+    private long wallStart;      // wall-clock time breathing starts, for the log
+    private int feelBefore;      // 0 = not asked or skipped
+
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -60,6 +66,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         prefs = new Prefs(this);
+        log = new SessionLog(this);
         sounds = new Sounds(this);
         vibrator = getSystemService(Vibrator.class);
         tts = new TextToSpeech(this, status -> {
@@ -71,6 +78,7 @@ public class MainActivity extends Activity {
             ttsReady = true;
         });
         setContentView(buildUi());
+        Reminder.schedule(this); // re-book in case the system dropped it (e.g. after a force stop)
         if (!prefs.disclaimerAccepted()) {
             new AlertDialog.Builder(this)
                     .setTitle("Before you start")
@@ -102,12 +110,21 @@ public class MainActivity extends Activity {
         titles.addView(name);
         titles.addView(pattern);
         top.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView history = text("Log", 17, BoxView.MUTED);
+        history.setPadding(dp(14), dp(10), dp(6), dp(10));
+        history.setContentDescription("Session log");
+        asButton(history);
+        history.setOnClickListener(v -> {
+            stop(false);
+            startActivity(new Intent(this, HistoryActivity.class));
+        });
+        top.addView(history);
         settings = text("⚙", 26, BoxView.MUTED);
         settings.setPadding(dp(14), dp(6), dp(14), dp(6));
         settings.setContentDescription("Settings");
         asButton(settings);
         settings.setOnClickListener(v -> {
-            stop();
+            stop(false);
             startActivity(new Intent(this, SettingsActivity.class));
         });
         top.addView(settings);
@@ -123,7 +140,7 @@ public class MainActivity extends Activity {
         LinearLayout buttons = new LinearLayout(this);
         buttons.setPadding(dp(20), dp(16), dp(20), dp(24));
         reset = button("Reset", false);
-        reset.setOnClickListener(v -> stop());
+        reset.setOnClickListener(v -> stop(true));
         start = button("Start", true);
         start.setOnClickListener(v -> toggle());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(56), 1);
@@ -185,9 +202,32 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** A fresh session: asks how you feel first (if that's on), then starts. */
     private void begin() {
+        feelBefore = 0;
+        if (!prefs.flag(Prefs.ASK_FEEL)) {
+            go();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("How do you feel right now?")
+                .setItems(FEEL_ITEMS, (d, which) -> {
+                    feelBefore = 5 - which;
+                    go();
+                })
+                .setNegativeButton("Skip", (d, w) -> go())
+                .setOnCancelListener(d -> { }) // back or tap outside: don't start
+                .show();
+    }
+
+    /** Listed calm-first; item i is rating 5 - i. */
+    private static final String[] FEEL_ITEMS = {"5 · Calm", "4 · Settled", "3 · Okay", "2 · Uneasy", "1 · Tense"};
+
+    private void go() {
         loadConfig();
-        t0 = SystemClock.uptimeMillis() + prefs.get(Prefs.LEAD) * 1000L;
+        long lead = prefs.get(Prefs.LEAD) * 1000L;
+        t0 = SystemClock.uptimeMillis() + lead;
+        wallStart = System.currentTimeMillis() + lead;
         lastKey = Long.MIN_VALUE;
         state = State.RUNNING;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -225,7 +265,16 @@ public class MainActivity extends Activity {
         refreshButtons();
     }
 
-    private void stop() {
+    /**
+     * Ends the session early. Logs it if it ran long enough; {@code ask} offers the after-session
+     * questions (Reset), but not when we're leaving for another screen.
+     */
+    private void stop(boolean ask) {
+        if (state == State.RUNNING || state == State.PAUSED) {
+            long end = state == State.PAUSED ? pausedAt : SystemClock.uptimeMillis();
+            // an open-ended session is meant to be ended by hand, so that still counts as complete
+            record(Math.max(0, end - t0), rounds == 0, ask);
+        }
         handler.removeCallbacks(beat);
         tts.stop();
         SessionService.stop(this);
@@ -244,6 +293,98 @@ public class MainActivity extends Activity {
         box.rest("Well done", "✓");
         stats.setText(rounds + " rounds · " + clock(rounds * cycleMs));
         refreshButtons();
+        record(rounds * cycleMs, true, true);
+    }
+
+    // ---- the log ----
+
+    private void record(long activeMs, boolean completed, boolean ask) {
+        if (activeMs < SessionLog.MIN_SEC * 1000L) return;
+        SessionLog.Entry e = new SessionLog.Entry();
+        e.start = wallStart;
+        e.activeSec = (int) (activeMs / 1000);
+        e.rounds = (int) (activeMs / cycleMs);
+        e.pattern = secs.clone();
+        e.completed = completed;
+        e.feelBefore = feelBefore;
+        log.add(e);
+        if (ask && prefs.flag(Prefs.ASK_FEEL)) askAfter(e);
+    }
+
+    /** "How do you feel now?" plus optional heart rates; saved over the entry just logged. */
+    private void askAfter(SessionLog.Entry e) {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(24), dp(8), dp(24), 0);
+        LinearLayout row = new LinearLayout(this);
+        TextView[] chips = new TextView[5];
+        for (int i = 0; i < 5; i++) {
+            int rating = i + 1;
+            TextView c = text(String.valueOf(rating), 18, BoxView.TEXT);
+            c.setGravity(Gravity.CENTER);
+            c.setContentDescription(FEEL_ITEMS[5 - rating]);
+            asButton(c);
+            chips[i] = c;
+            c.setOnClickListener(v -> {
+                e.feelAfter = rating;
+                for (int k = 0; k < 5; k++) chip(chips[k], k + 1 == rating);
+            });
+            chip(c, false);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(48), 1);
+            if (i > 0) lp.leftMargin = dp(6);
+            row.addView(c, lp);
+        }
+        col.addView(row);
+        LinearLayout ends = new LinearLayout(this);
+        TextView tense = text("Tense", 12, BoxView.MUTED), calm = text("Calm", 12, BoxView.MUTED);
+        calm.setGravity(Gravity.END);
+        ends.addView(tense, new LinearLayout.LayoutParams(0, -2, 1));
+        ends.addView(calm, new LinearLayout.LayoutParams(0, -2, 1));
+        ends.setPadding(0, dp(4), 0, dp(12));
+        col.addView(ends);
+        EditText hrBefore = number("Heart rate before (bpm, optional)");
+        EditText hrAfter = number("Heart rate after (bpm, optional)");
+        col.addView(hrBefore);
+        col.addView(hrAfter);
+        new AlertDialog.Builder(this)
+                .setTitle("How do you feel now?")
+                .setView(col)
+                .setPositiveButton("Save", (d, w) -> {
+                    e.hrBefore = bpm(hrBefore);
+                    e.hrAfter = bpm(hrAfter);
+                    log.replaceLast(e);
+                })
+                .setNegativeButton("Skip", null)
+                .show();
+    }
+
+    private void chip(TextView c, boolean on) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(12));
+        bg.setColor(on ? BoxView.ACCENT : SURFACE);
+        c.setBackground(bg);
+        c.setTextColor(on ? BG : BoxView.TEXT);
+        c.setSelected(on);
+    }
+
+    private EditText number(String hint) {
+        EditText t = new EditText(this);
+        t.setInputType(InputType.TYPE_CLASS_NUMBER);
+        t.setHint(hint);
+        t.setTextColor(BoxView.TEXT);
+        t.setHintTextColor(BoxView.MUTED);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        return t;
+    }
+
+    /** A plausible bpm, or 0 for empty or nonsense. */
+    private static int bpm(EditText t) {
+        try {
+            int v = Integer.parseInt(t.getText().toString().trim());
+            return v >= 25 && v <= 250 ? v : 0;
+        } catch (NumberFormatException ex) {
+            return 0;
+        }
     }
 
     private void refreshButtons() {
