@@ -9,7 +9,7 @@
 <p><b>Configurable.</b></p>
 <ul>
 <li>set each phase from 1 to 30 seconds, or 0 to skip a hold</li>
-<li>presets: Box 4-4-4-4, Long box 6-6-6-6, 4-7-8, Coherent 5-5</li>
+<li>presets: Box 4-4-4-4, Long box 6-6-6-6, 4-7-8, Coherent 5-5, Gentle 3-3-3-3, Triangle 4-4-4, Calm 4-6 and Unwind 4-8 (a longer out-breath)</li>
 <li>session length in minutes, or open-ended</li>
 <li>a get-ready countdown, counting up or down, and volume</li>
 <li>optional: keep running with the screen off (shows a notification during a session)</li>

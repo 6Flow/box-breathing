@@ -28,8 +28,14 @@ import java.util.function.IntFunction;
 public class SettingsActivity extends Activity {
     static final String DONATE_URL =
             "https://www.paypal.com/donate/?business=nathancrosty%40gmail.com&item_name=Box+Breathing&currency_code=USD";
-    private static final int[][] PRESETS = {{4, 4, 4, 4}, {6, 6, 6, 6}, {4, 7, 8, 0}, {5, 0, 5, 0}};
-    private static final String[] PRESET_NAMES = {"Box", "Long box", "4-7-8", "Coherent"};
+    // Second row: gentler or exhale-led patterns. A longer out-breath than in-breath is the calming one.
+    private static final int[][] PRESETS = {
+            {4, 4, 4, 4}, {6, 6, 6, 6}, {4, 7, 8, 0}, {5, 0, 5, 0},
+            {3, 3, 3, 3}, {4, 4, 4, 0}, {4, 0, 6, 0}, {4, 0, 8, 0}};
+    private static final String[] PRESET_NAMES = {
+            "Box", "Long box", "4-7-8", "Coherent",
+            "Gentle", "Triangle", "Calm", "Unwind"};
+    private static final int PRESETS_PER_ROW = 4;
 
     private Prefs prefs;
     private Sounds sounds;
@@ -68,8 +74,14 @@ public class SettingsActivity extends Activity {
         col.addView(top);
 
         heading(col, "Pattern");
-        LinearLayout presets = new LinearLayout(this);
+        LinearLayout presets = null;
         for (int i = 0; i < PRESETS.length; i++) {
+            if (i % PRESETS_PER_ROW == 0) {
+                presets = new LinearLayout(this);
+                LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2);
+                if (i > 0) rl.topMargin = dp(8);
+                col.addView(presets, rl);
+            }
             int[] p = PRESETS[i];
             TextView chip = chip(PRESET_NAMES[i] + "\n" + Prefs.pattern(p).replace(" · ", "·"));
             chip.setOnClickListener(v -> {
@@ -81,10 +93,9 @@ public class SettingsActivity extends Activity {
                 select(chip, on);
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
-            if (i > 0) lp.leftMargin = dp(8);
+            if (i % PRESETS_PER_ROW > 0) lp.leftMargin = dp(8);
             presets.addView(chip, lp);
         }
-        col.addView(presets);
         IntFunction<String> secs = v -> v + " s";
         IntFunction<String> holdSecs = v -> v == 0 ? "Skip" : v + " s";
         stepper(col, "Breathe in", Prefs.IN, 1, 30, secs);

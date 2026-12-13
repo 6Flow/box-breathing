@@ -10,7 +10,8 @@ accounts or network access. It is plain Java with no dependencies, and every sou
   second, and a phase-change cue (pitched chime, spoken "Breathe in / Hold / Breathe out", or off).
   All sounds are synthesized at startup in `Sounds.java`. Optional vibration on each phase change.
 - **Configurable:** each of the four phases (0 skips a hold), presets (Box 4·4·4·4, Long box 6·6·6·6,
-  4-7-8, Coherent 5·5), session length in minutes (rounded up to whole rounds, or open-ended),
+  4-7-8, Coherent 5·5, Gentle 3·3·3·3, Triangle 4·4·4, Calm 4·6 and Unwind 4·8, the last two with a
+  longer out-breath), session length in minutes (rounded up to whole rounds, or open-ended),
   get-ready countdown, count up or down, volume.
 - **Screen off (optional):** turn on "Keep running with the screen off" and the ticks and cues carry
   on when the screen turns off or you switch apps. It shows a notification while a session runs
