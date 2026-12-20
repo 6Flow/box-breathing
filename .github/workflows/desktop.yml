@@ -64,8 +64,11 @@ jobs:
       - name: Build and check
         shell: bash
         run: desktop/build.sh
-      - name: WiX (jpackage makes the installer with it)
-        run: choco install wixtoolset --version 3.14.1 -y --no-progress
+      - name: WiX (jpackage makes the installer with it; the runner usually has it)
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\WiX Toolset v3.14\bin\candle.exe")) {
+            choco install wixtoolset -y --no-progress
+          }
       - name: Package .exe
         shell: bash
         run: |
